@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createLeadAction, fileDisputeAction } from "@/server/actions/referral";
 import { uploadAttachmentAction } from "@/server/actions/attachment";
@@ -9,6 +9,8 @@ import type { LeadFormOptions } from "@/server/referrals/queries";
 import type { DuplicateInfo } from "@/server/referrals/service";
 import { formatDate } from "@/components/referral/format";
 import { inputClass, labelClass, primaryButton, secondaryButton } from "@/components/referral/ui";
+import { FieldError, fieldA11y, focusField, isFieldError, toFormError, type FormError } from "@/components/ui/field-error";
+import { useToast } from "@/components/ui/toast";
 
 interface Props {
   options: LeadFormOptions;
@@ -19,6 +21,9 @@ const MAX_FILES = 3;
 const MAX_MB = 5;
 
 type Customer = { productId: string; customerPhone: string; cif: string };
+
+/** Fields that show their own error message. */
+const FIELDS = ["productId", "customerNickname", "customerPhone", "cif", "notes", "files"] as const;
 
 function text(form: FormData, name: string): string {
   return String(form.get(name) ?? "").trim();
@@ -31,8 +36,14 @@ function text(form: FormData, name: string): string {
  */
 export function LeadForm({ options, currentUserId }: Props) {
   const router = useRouter();
+  const toast = useToast();
+  const formRef = useRef<HTMLFormElement>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorState] = useState<FormError | null>(null);
+  const setError = (e: FormError | null) => {
+    setErrorState(e);
+    focusField(formRef.current, e);
+  };
   const [duplicate, setDuplicate] = useState<(DuplicateInfo & { customer: Customer }) | null>(null);
   const [referrerId, setReferrerId] = useState(currentUserId);
   const [processorId, setProcessorId] = useState("");
@@ -53,10 +64,14 @@ export function LeadForm({ options, currentUserId }: Props) {
       customerPhone: text(form, "customerPhone"),
       cif: text(form, "cif"),
     };
-    if (!customer.productId) return setError("Pilih produk");
-    if (!customer.cif && !customer.customerPhone) return setError("Isi CIF atau no. HP nasabah");
-    if (files.length > MAX_FILES) return setError(`Maksimal ${MAX_FILES} lampiran`);
-    if (files.some((f) => f.size > MAX_MB * 1024 * 1024)) return setError(`Ukuran file maksimal ${MAX_MB} MB`);
+    if (!customer.productId) return setError({ field: "productId", message: "Pilih produk" });
+    if (!customer.cif && !customer.customerPhone) {
+      return setError({ field: "customerPhone", message: "Isi no. HP atau CIF nasabah" });
+    }
+    if (files.length > MAX_FILES) return setError({ field: "files", message: `Maksimal ${MAX_FILES} lampiran` });
+    if (files.some((f) => f.size > MAX_MB * 1024 * 1024)) {
+      return setError({ field: "files", message: `Ukuran file maksimal ${MAX_MB} MB` });
+    }
 
     setPending(true);
     const res = await createLeadAction({
@@ -85,6 +100,7 @@ export function LeadForm({ options, currentUserId }: Props) {
       if (bookAfter) params.set("aksi", "booked");
       if (failed) params.set("lampiran", "gagal");
       const qs = params.toString();
+      toast.success(failed ? "Lead tersimpan. Sebagian lampiran gagal diunggah" : "Lead tersimpan");
       router.push(`/referral/${referralId}${qs ? `?${qs}` : ""}`);
       return;
     }
@@ -93,7 +109,7 @@ export function LeadForm({ options, currentUserId }: Props) {
       setDuplicate({ ...res.duplicate, customer });
       return;
     }
-    setError(res.message);
+    setError(toFormError(res));
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -105,12 +121,18 @@ export function LeadForm({ options, currentUserId }: Props) {
 
   return (
     <div className="space-y-4">
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <form ref={formRef} onSubmit={onSubmit} className="space-y-4 rounded-lg border border-line bg-white p-4 shadow-card sm:p-5" noValidate>
         <div>
           <label htmlFor="productId" className={labelClass}>
             Produk <span className="text-red-600">*</span>
           </label>
-          <select id="productId" name="productId" required defaultValue="" className={inputClass}>
+          <select
+            {...fieldA11y("productId", "productId", error)}
+            name="productId"
+            required
+            defaultValue=""
+            className={inputClass}
+          >
             <option value="" disabled>
               Pilih produk
             </option>
@@ -120,13 +142,21 @@ export function LeadForm({ options, currentUserId }: Props) {
               </option>
             ))}
           </select>
+          <FieldError id="productId" name="productId" error={error} />
         </div>
 
         <div>
           <label htmlFor="customerNickname" className={labelClass}>
             Nama panggilan nasabah
           </label>
-          <input id="customerNickname" name="customerNickname" maxLength={100} autoComplete="off" className={inputClass} />
+          <input
+            {...fieldA11y("customerNickname", "customerNickname", error)}
+            name="customerNickname"
+            maxLength={100}
+            autoComplete="off"
+            className={inputClass}
+          />
+          <FieldError id="customerNickname" name="customerNickname" error={error} />
         </div>
 
         <div>
@@ -134,7 +164,7 @@ export function LeadForm({ options, currentUserId }: Props) {
             No. HP nasabah
           </label>
           <input
-            id="customerPhone"
+            {...fieldA11y("customerPhone", "customerPhone", error)}
             name="customerPhone"
             type="tel"
             inputMode="tel"
@@ -149,8 +179,23 @@ export function LeadForm({ options, currentUserId }: Props) {
           <label htmlFor="cif" className={labelClass}>
             CIF
           </label>
-          <input id="cif" name="cif" inputMode="numeric" maxLength={30} autoComplete="off" className={inputClass} />
-          <p className="mt-1 text-xs text-neutral-500">Isi minimal salah satu: no. HP atau CIF.</p>
+          <input
+            {...fieldA11y("cif", "cif", error)}
+            name="cif"
+            inputMode="numeric"
+            maxLength={30}
+            autoComplete="off"
+            className={inputClass}
+          />
+          {/* "Phone or CIF" is one error, shown under the pair and tied to No. HP. */}
+          {isFieldError(error, ["customerPhone", "cif"]) ? (
+            <>
+              <FieldError id="customerPhone" name="customerPhone" error={error} />
+              <FieldError id="cif" name="cif" error={error} />
+            </>
+          ) : (
+            <p className="mt-1 text-xs text-muted">Isi minimal salah satu: no. HP atau CIF.</p>
+          )}
         </div>
 
         {options.canRecordForOthers && (
@@ -197,7 +242,7 @@ export function LeadForm({ options, currentUserId }: Props) {
               </option>
             ))}
           </select>
-          <p className="mt-1 text-xs text-neutral-500">
+          <p className="mt-1 text-xs text-muted">
             {lockedToSelf
               ? "Lead atas nama perujuk lain otomatis Anda proses sendiri."
               : "Opsional. Pilih langsung pemroses jika sudah diketahui, atau biarkan otomatis."}
@@ -208,7 +253,8 @@ export function LeadForm({ options, currentUserId }: Props) {
           <label htmlFor="notes" className={labelClass}>
             Catatan
           </label>
-          <textarea id="notes" name="notes" rows={2} maxLength={1000} className={inputClass} />
+          <textarea {...fieldA11y("notes", "notes", error)} name="notes" rows={2} maxLength={1000} className={inputClass} />
+          <FieldError id="notes" name="notes" error={error} />
         </div>
 
         <div>
@@ -216,18 +262,19 @@ export function LeadForm({ options, currentUserId }: Props) {
             Lampiran bukti
           </label>
           <FilePicker id="files" files={files} onChange={setFiles} maxFiles={MAX_FILES} disabled={pending} />
-          <p className="mt-1 text-xs text-neutral-500">
+          <p className="mt-1 text-xs text-muted">
             Opsional. JPG, PNG, atau PDF; maksimal {MAX_MB} MB per file, {MAX_FILES} file.
           </p>
+          <FieldError id="files" name="files" error={error} />
         </div>
 
-        {error && (
-          <p role="alert" className="text-sm text-red-600">
-            {error}
+        {error && !isFieldError(error, FIELDS) && (
+          <p role="alert" className="rounded-md border border-red-200 bg-danger-50 px-3 py-2 text-sm text-danger-800">
+            {error.message}
           </p>
         )}
 
-        <div className="space-y-2">
+        <div className="space-y-2 border-t border-line pt-4">
           <button type="submit" name="intent" value="lead" disabled={pending} className={`${primaryButton} w-full`}>
             {pending ? "Menyimpan…" : "Simpan lead"}
           </button>
@@ -264,15 +311,15 @@ function DuplicateNotice({ info }: { info: DuplicateInfo & { customer: Customer 
   }
 
   return (
-    <section role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm">
-      <p className="font-medium">Nasabah dan produk ini sudah direferralkan</p>
+    <section role="alert" className="rounded-lg border border-gold-100 border-l-4 border-l-warning-700 bg-warning-50 p-4 text-sm text-warning-800">
+      <p className="font-semibold">Nasabah dan produk ini sudah direferralkan</p>
       <p className="mt-1">
         Perujuk pertama: <strong>{info.referrerName}</strong>, tanggal {formatDate(info.leadDate)}.
       </p>
       {message?.ok ? (
-        <p className="mt-3 text-emerald-700">{message.text}</p>
+        <p className="mt-3 text-success-700">{message.text}</p>
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} className={`${secondaryButton} mt-3 w-full bg-white`}>
+        <button type="button" onClick={() => setOpen(true)} className={`${secondaryButton} mt-3 w-full`}>
           Ajukan sengketa
         </button>
       ) : (
@@ -281,7 +328,7 @@ function DuplicateNotice({ info }: { info: DuplicateInfo & { customer: Customer 
             Alasan sengketa <span className="text-red-600">*</span>
           </label>
           <textarea id="reason" name="reason" rows={2} maxLength={500} className={inputClass} />
-          {message && <p className="text-red-600">{message.text}</p>}
+          {message && <p className="text-danger-700">{message.text}</p>}
           <button type="submit" disabled={pending} className={`${primaryButton} w-full`}>
             {pending ? "Mengirim…" : "Kirim sengketa"}
           </button>

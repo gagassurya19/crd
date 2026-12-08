@@ -1,16 +1,63 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f7fa;
+  --foreground: #0f1e33;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --font-sans: var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Light only: the UI uses fixed light surfaces (white nav, dark buttons). */
+/*
+ * CRD design tokens. Navy is the working colour (nav, primary actions, links);
+ * gold is an accent for indicators and rules only — never text on white
+ * (fails contrast). One shadow level, small radii, no decorative gradients.
+ */
+@theme {
+  --color-brand-950: #001d3f;
+  --color-brand-900: #002b5c;
+  --color-brand-800: #003d79;
+  --color-brand-700: #0b4f94;
+  --color-brand-600: #2a66a8;
+  --color-brand-100: #dbe6f3;
+  --color-brand-50: #eef3fa;
+
+  --color-gold-600: #d99a00;
+  --color-gold-500: #f5b400;
+  --color-gold-100: #fdeab3;
+  --color-gold-50: #fff7e0;
+
+  --color-bronze-50: #f6ede4;
+  --color-bronze-200: #e2c9b0;
+  --color-bronze-400: #c89b72;
+  --color-bronze-800: #7a4a22;
+  --color-bronze-900: #4a2c12;
+
+  --color-canvas: #f5f7fa;
+  --color-line: #dce3ec;
+  --color-line-strong: #c3cdd9;
+  --color-ink: #0f1e33;
+  --color-muted: #526177;
+  --color-subtle: #7a879a;
+
+  --color-success-700: #1e7a4c;
+  --color-success-50: #ebf6f0;
+  --color-warning-800: #7a3a06;
+  --color-warning-700: #b45309;
+  --color-warning-50: #fff6e5;
+  --color-danger-800: #8f1c13;
+  --color-danger-700: #b42318;
+  --color-danger-50: #fdeeec;
+
+  --shadow-card: 0 1px 2px rgb(15 30 51 / 0.06);
+  --shadow-overlay: 0 12px 32px rgb(15 30 51 / 0.18);
+}
+
+/* Light only: the UI uses fixed light surfaces (white cards, navy nav). */
 :root {
   color-scheme: light;
 }
@@ -18,30 +65,52 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/*
+ * Form controls look and size the same in every browser. Safari ignores
+ * padding on native selects and pads date inputs internally, so selects get
+ * their own chevron and single-line controls a fixed 44 px height (touch
+ * target). In the base layer so utility classes can still override.
+ */
+@layer base {
+  select,
+  input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"]) {
+    height: 2.75rem;
+  }
+  select {
+    appearance: none;
+    /* !important: inputClass's px-3 (utilities layer) would otherwise put text under the chevron. */
+    padding-inline-end: 2.5rem !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23526177' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+  }
+  input[type="date"]::-webkit-datetime-edit {
+    padding: 0;
+  }
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-brand-800);
+  }
 }
 
 /* Leaderboard (/reward/rekap) motion. Disabled when the user prefers reduced motion. */
 @keyframes bx-rise {
-  from { opacity: 0; transform: translateY(40px); }
+  from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
-}
-@keyframes bx-slide {
-  from { opacity: 0; transform: translateX(-16px); }
-  to { opacity: 1; transform: translateX(0); }
 }
 @keyframes bx-grow {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
-@keyframes bx-bounce {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-.bx-rise { animation: bx-rise 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
-.bx-slide { animation: bx-slide 400ms ease-out both; }
-.bx-grow { transform-origin: left; animation: bx-grow 800ms ease-out both; }
-.bx-bounce { display: inline-block; animation: bx-bounce 1.6s ease-in-out infinite; }
+.bx-rise { animation: bx-rise 300ms ease-out both; }
+.bx-grow { transform-origin: left; animation: bx-grow 600ms ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .bx-rise, .bx-slide, .bx-grow, .bx-bounce { animation: none; }
+  .bx-rise, .bx-grow { animation: none; }
 }

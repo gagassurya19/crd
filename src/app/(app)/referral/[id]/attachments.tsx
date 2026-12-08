@@ -3,8 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { deleteAttachmentAction, uploadAttachmentAction } from "@/server/actions/attachment";
-import { primaryButton, secondaryButton } from "@/components/referral/ui";
+import { dangerButton, primaryButton, secondaryButton, secondaryButtonSm } from "@/components/referral/ui";
 import { FilePicker } from "@/components/referral/file-picker";
+import { Dialog } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/toast";
 
 export interface AttachmentView {
   id: string;
@@ -29,8 +31,10 @@ interface Props {
  */
 export function Attachments({ referralId, items, canEdit, maxFiles, maxMb }: Props) {
   const router = useRouter();
+  const toast = useToast();
   const [selected, setSelected] = useState<File[]>([]);
   const [preview, setPreview] = useState<AttachmentView | null>(null);
+  const [toDelete, setToDelete] = useState<AttachmentView | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const full = items.length >= maxFiles;
@@ -61,8 +65,10 @@ export function Attachments({ referralId, items, canEdit, maxFiles, maxMb }: Pro
         }
       }
       // Keep only the files that failed, so the user can fix or retry them.
+      const uploaded = selected.length - failed.length;
       setSelected(failed);
       if (message) setError(message);
+      if (uploaded > 0) toast.success(`${uploaded} lampiran diunggah`);
       router.refresh();
     } catch {
       setError("Unggah gagal. Coba lagi.");
@@ -72,7 +78,7 @@ export function Attachments({ referralId, items, canEdit, maxFiles, maxMb }: Pro
   }
 
   async function onDelete(id: string) {
-    if (!window.confirm("Hapus lampiran ini?")) return;
+    setToDelete(null);
     setPending(true);
     setError(null);
     try {
@@ -80,6 +86,7 @@ export function Attachments({ referralId, items, canEdit, maxFiles, maxMb }: Pro
       if (!res.ok) setError(res.message);
       else {
         if (preview?.id === id) setPreview(null);
+        toast.success("Lampiran dihapus");
         router.refresh();
       }
     } catch {
@@ -90,32 +97,32 @@ export function Attachments({ referralId, items, canEdit, maxFiles, maxMb }: Pro
   }
 
   return (
-    <div className="mt-2 text-sm">
+    <div className="text-sm">
       {items.length === 0 ? (
-        <p className="text-neutral-500">Belum ada lampiran.</p>
+        <p className="text-muted">Belum ada lampiran.</p>
       ) : (
-        <ul className="divide-y divide-neutral-200 rounded-md border border-neutral-200">
+        <ul className="divide-y divide-line rounded-md border border-line">
           {items.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
               <div className="min-w-0 flex-1">
                 <p className="break-words font-medium">{a.originalName}</p>
-                <p className="text-xs text-neutral-500">
+                <p className="text-xs text-muted">
                   {a.sizeLabel} · {a.meta}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
-                <button type="button" className={secondaryButton} onClick={() => setPreview(a)}>
+                <button type="button" className={secondaryButtonSm} onClick={() => setPreview(a)}>
                   Pratinjau
                 </button>
-                <a href={`/api/attachments/${a.id}`} className={secondaryButton}>
+                <a href={`/api/attachments/${a.id}`} className={secondaryButtonSm}>
                   Unduh
                 </a>
                 {canEdit && (
                   <button
                     type="button"
-                    className={secondaryButton}
+                    className={secondaryButtonSm}
                     disabled={pending}
-                    onClick={() => onDelete(a.id)}
+                    onClick={() => setToDelete(a)}
                   >
                     Hapus
                   </button>
@@ -126,46 +133,55 @@ export function Attachments({ referralId, items, canEdit, maxFiles, maxMb }: Pro
         </ul>
       )}
 
-      {preview && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="preview-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-        >
-          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-xl">
-            <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3">
-              <h3 id="preview-title" className="min-w-0 truncate font-semibold">
-                {preview.originalName}
-              </h3>
-              <div className="flex shrink-0 gap-2">
-                <a href={`/api/attachments/${preview.id}`} className={secondaryButton}>
-                  Unduh
-                </a>
-                <button type="button" className={primaryButton} onClick={() => setPreview(null)}>
-                  Tutup
-                </button>
-              </div>
+      <Dialog
+        open={preview !== null}
+        onClose={() => setPreview(null)}
+        title={<span className="break-all">{preview?.originalName}</span>}
+        description={preview ? `${preview.sizeLabel} · ${preview.meta}` : undefined}
+        size="xl"
+        footer={
+          preview && (
+            <div className="flex justify-end">
+              <a href={`/api/attachments/${preview.id}`} className={secondaryButton}>
+                Unduh
+              </a>
             </div>
-            <div className="flex-1 overflow-auto bg-neutral-100 p-3">
-              {preview.mimeType === "application/pdf" ? (
-                <iframe
-                  title={preview.originalName}
-                  src={`/api/attachments/${preview.id}?inline=1`}
-                  className="h-[70vh] w-full rounded border border-neutral-200 bg-white"
-                />
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={`/api/attachments/${preview.id}?inline=1`}
-                  alt={preview.originalName}
-                  className="mx-auto max-h-[70vh] w-auto rounded object-contain"
-                />
-              )}
-            </div>
-          </div>
+          )
+        }
+      >
+        {preview &&
+          (preview.mimeType === "application/pdf" ? (
+            <iframe
+              title={preview.originalName}
+              src={`/api/attachments/${preview.id}?inline=1`}
+              className="h-[65vh] w-full rounded border border-line bg-white"
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/api/attachments/${preview.id}?inline=1`}
+              alt={preview.originalName}
+              className="mx-auto max-h-[65vh] w-auto rounded object-contain"
+            />
+          ))}
+      </Dialog>
+
+      <Dialog
+        open={toDelete !== null}
+        onClose={() => setToDelete(null)}
+        title="Hapus lampiran?"
+        description={toDelete ? <span className="break-all">{toDelete.originalName}</span> : undefined}
+      >
+        <p className="text-sm text-ink">Lampiran yang dihapus tidak bisa dikembalikan. Penghapusan tercatat di audit log.</p>
+        <div className="mt-4 flex gap-2">
+          <button type="button" className={dangerButton} onClick={() => toDelete && onDelete(toDelete.id)}>
+            Ya, hapus
+          </button>
+          <button type="button" className={secondaryButton} onClick={() => setToDelete(null)}>
+            Batal
+          </button>
         </div>
-      )}
+      </Dialog>
 
       {canEdit && !full && (
         <form onSubmit={onUpload} className="mt-3 space-y-2">
@@ -184,12 +200,12 @@ export function Attachments({ referralId, items, canEdit, maxFiles, maxMb }: Pro
         </form>
       )}
       {canEdit && (
-        <p className="mt-1 text-xs text-neutral-500">
+        <p className="mt-1 text-xs text-muted">
           JPG, PNG, atau PDF; maksimal {maxMb} MB per file, {maxFiles} file per referral.
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-red-700">
+        <p role="alert" className="mt-2 text-danger-700">
           {error}
         </p>
       )}

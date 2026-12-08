@@ -13,6 +13,7 @@ import {
   createProduct,
   createUser,
   getConfig,
+  AUDIT_LIMIT,
   listAuditLogs,
   listProducts,
   listUsers,
@@ -86,6 +87,11 @@ describe("users", () => {
 
     const rows = await audit("user.create", id);
     expect(rows).toEqual([{ user_id: U.bbc, details: { staffCode: "T12-a", positionCode: "OB" } }]);
+  });
+
+  it("a validation error names the invalid field, so the form can show it there", async () => {
+    const res = await createUser(deps, U.bbc, { ...newUser("field"), name: "" });
+    expect(res).toMatchObject({ ok: false, status: 400, code: "INVALID_INPUT", field: "name", message: "Nama wajib diisi" });
   });
 
   it("the app role cannot read password hashes", async () => {
@@ -334,6 +340,24 @@ describe("audit log", () => {
     const day = (d: string) => listAuditLogs(t.withUser, U.bbc, { action: "uji.tanggal", from: d, to: d });
     expect((await day("2027-01-09"))!.rows).toHaveLength(1);
     expect((await day("2027-01-10"))!.rows).toHaveLength(0);
+  });
+
+  it("pages through older entries, AUDIT_LIMIT at a time", async () => {
+    await t.owner.query(
+      `insert into audit_logs (user_id, action, entity, created_at)
+       select $1, 'uji.halaman', 'x', '2027-02-01T00:00:00Z'::timestamptz + make_interval(secs => g)
+       from generate_series(1, $2) g`,
+      [U.bbc, AUDIT_LIMIT + 1],
+    );
+    const p1 = await listAuditLogs(t.withUser, U.bbc, { action: "uji.halaman" });
+    const p2 = await listAuditLogs(t.withUser, U.bbc, { action: "uji.halaman", page: "2" });
+    expect(p1!.rows).toHaveLength(AUDIT_LIMIT);
+    expect(p1!.truncated).toBe(true);
+    expect(p2!.rows).toHaveLength(1);
+    expect(p2!.truncated).toBe(false);
+    // Newest first: page 2 holds the oldest entry, which page 1 does not repeat.
+    expect(p1!.rows.map((r) => r.id)).not.toContain(p2!.rows[0]!.id);
+    expect(p2!.rows[0]!.createdAt.getTime()).toBeLessThan(p1!.rows.at(-1)!.createdAt.getTime());
   });
 
   it("ignores malformed filters instead of failing", async () => {

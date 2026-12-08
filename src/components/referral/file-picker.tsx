@@ -51,18 +51,18 @@ export function FilePicker({ id, files, onChange, maxFiles, disabled }: Props) {
       {files.length > 0 && (
         <ul className="space-y-2">
           {files.map((f, i) => (
-            <li key={`${f.name}-${i}`} className="flex items-center gap-3 rounded-md border border-neutral-200 p-2">
+            <li key={`${f.name}-${i}`} className="flex items-center gap-3 rounded-md border border-line p-2">
               {previews[i] ? (
                 // eslint-disable-next-line @next/next/no-img-element -- local blob preview
                 <img src={previews[i]!} alt="" className="h-14 w-14 shrink-0 rounded object-cover" />
               ) : (
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded bg-neutral-100 text-xs font-semibold text-neutral-600">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded bg-canvas text-xs font-semibold text-muted">
                   PDF
                 </span>
               )}
               <div className="min-w-0 flex-1">
                 <p className="break-words text-sm font-medium">{f.name}</p>
-                <p className="text-xs text-neutral-500">{sizeLabel(f.size)}</p>
+                <p className="text-xs text-muted">{sizeLabel(f.size)}</p>
               </div>
               <button
                 type="button"

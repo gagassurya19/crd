@@ -60,7 +60,7 @@ function adminResult(err: unknown, uniqueMessage: string): ActionResult<never> {
 function invalid(error: z.ZodError, messages: Record<string, string> = {}): ActionResult<never> {
   const field = error.issues[0]?.path[0];
   const message = typeof field === "string" && messages[field] ? messages[field] : INVALID_INPUT;
-  return { ok: false, status: 400, code: "INVALID_INPUT", message };
+  return { ok: false, status: 400, code: "INVALID_INPUT", message, ...(typeof field === "string" ? { field } : {}) };
 }
 
 async function requireRole(tx: Tx, userId: string, allowed: readonly AppRole[]): Promise<AppRole[]> {
@@ -555,6 +555,8 @@ export const auditFilterSchema = z.object({
   action: z.string().trim().min(1).max(100).optional().catch(undefined),
   from: dateString.optional().catch(undefined),
   to: dateString.optional().catch(undefined),
+  /** 1-based page of AUDIT_LIMIT rows. */
+  page: z.coerce.number().int().min(1).max(1000).optional().catch(undefined),
 });
 export type AuditFilter = z.infer<typeof auditFilterSchema>;
 
@@ -611,7 +613,8 @@ export async function listAuditLogs(withUser: WithUser, actorId: string, rawFilt
       .leftJoin(users, eq(users.id, auditLogs.userId))
       .where(where.length ? and(...where) : undefined)
       .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
-      .limit(AUDIT_LIMIT + 1);
+      .limit(AUDIT_LIMIT + 1)
+      .offset(((filter.page ?? 1) - 1) * AUDIT_LIMIT);
 
     const actions = (
       await tx.selectDistinct({ action: auditLogs.action }).from(auditLogs).orderBy(asc(auditLogs.action))

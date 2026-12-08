@@ -24,6 +24,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except Next internals and static files.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Everything except Next internals and static files. /brand/ holds only the
+  // public logo, which the login page shows before a session exists.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|brand/).*)"],
 };

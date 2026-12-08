@@ -61,7 +61,15 @@ export interface DuplicateInfo {
 
 export type ActionResult<T> =
   | { ok: true; data: T }
-  | { ok: false; status: ErrorStatus; code: string; message: string; duplicate?: DuplicateInfo };
+  | {
+      ok: false;
+      status: ErrorStatus;
+      code: string;
+      message: string;
+      duplicate?: DuplicateInfo;
+      /** Input field the error is about (first invalid path), so the form can show it next to that field. */
+      field?: string;
+    };
 
 /** Thrown inside the transaction to roll it back; turned into an ActionResult. */
 export class ActionError extends Error {
@@ -82,6 +90,12 @@ export function fail(status: ErrorStatus, code: string, message: string, duplica
 const GENERIC_ERROR = "Terjadi kesalahan. Coba lagi beberapa saat lagi.";
 const NOT_FOUND = "Referral tidak ditemukan";
 const INVALID_INPUT = "Data yang dikirim tidak valid";
+
+/** First invalid input path, for field-level error display. Never contains values. */
+export function firstField(error: z.ZodError): string | undefined {
+  const f = error.issues[0]?.path[0];
+  return typeof f === "string" ? f : undefined;
+}
 
 function pgCode(err: unknown): string | undefined {
   const e = err as { code?: unknown; cause?: { code?: unknown } };
@@ -243,7 +257,9 @@ export async function createLead(
   rawInput: unknown,
 ): Promise<ActionResult<{ referralId: string }>> {
   const parsed = createLeadSchema.safeParse(rawInput);
-  if (!parsed.success) return { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT };
+  if (!parsed.success) {
+    return { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT, field: firstField(parsed.error) };
+  }
   const input = parsed.data;
 
   try {
@@ -467,7 +483,9 @@ export async function transitionReferral(
   rawInput: unknown,
 ): Promise<ActionResult<TransitionOutput>> {
   const parsed = transitionSchema.safeParse(rawInput);
-  if (!parsed.success) return { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT };
+  if (!parsed.success) {
+    return { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT, field: firstField(parsed.error) };
+  }
   const input = parsed.data;
   const rawObj = (rawInput && typeof rawInput === "object" ? rawInput : {}) as Record<string, unknown>;
   const now = (deps.now ?? (() => new Date()))();
@@ -594,7 +612,9 @@ export async function takeAndBookReferral(
   rawInput: unknown,
 ): Promise<ActionResult<TransitionOutput>> {
   const parsed = takeAndBookSchema.safeParse(rawInput);
-  if (!parsed.success) return { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT };
+  if (!parsed.success) {
+    return { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT, field: firstField(parsed.error) };
+  }
   const input = parsed.data;
   const now = (deps.now ?? (() => new Date()))();
 
@@ -679,8 +699,8 @@ export async function fileDispute(
   if (!parsed.success) {
     const reasonMissing = parsed.error.issues.some((i) => i.path[0] === "reason");
     return reasonMissing
-      ? { ok: false, status: 400, code: "REASON_REQUIRED", message: "Alasan wajib diisi" }
-      : { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT };
+      ? { ok: false, status: 400, code: "REASON_REQUIRED", message: "Alasan wajib diisi", field: "reason" }
+      : { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT, field: firstField(parsed.error) };
   }
   const input = parsed.data;
 
@@ -756,8 +776,8 @@ export async function decideDispute(
   if (!parsed.success) {
     const noteMissing = parsed.error.issues.some((i) => i.path[0] === "note");
     return noteMissing
-      ? { ok: false, status: 400, code: "REASON_REQUIRED", message: "Catatan keputusan wajib diisi" }
-      : { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT };
+      ? { ok: false, status: 400, code: "REASON_REQUIRED", message: "Catatan keputusan wajib diisi", field: "note" }
+      : { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT, field: firstField(parsed.error) };
   }
   const input = parsed.data;
   const now = (deps.now ?? (() => new Date()))();
@@ -838,8 +858,8 @@ export async function reassignVerifier(
   if (!parsed.success) {
     const reasonMissing = parsed.error.issues.some((i) => i.path[0] === "reason");
     return reasonMissing
-      ? { ok: false, status: 400, code: "REASON_REQUIRED", message: "Alasan wajib diisi" }
-      : { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT };
+      ? { ok: false, status: 400, code: "REASON_REQUIRED", message: "Alasan wajib diisi", field: "reason" }
+      : { ok: false, status: 400, code: "INVALID_INPUT", message: INVALID_INPUT, field: firstField(parsed.error) };
   }
   const input = parsed.data;
   const now = (deps.now ?? (() => new Date()))();

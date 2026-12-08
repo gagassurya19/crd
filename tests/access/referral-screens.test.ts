@@ -12,6 +12,9 @@ import {
   listFilterSchema,
   listMyDisputes,
   listMyReferrals,
+  listMyReferralsPage,
+  listVerificationQueue,
+  navCounts,
   referralSummary,
 } from "@/server/referrals/queries";
 import { createLead, fileDispute, type ServiceDeps } from "@/server/referrals/service";
@@ -80,6 +83,73 @@ describe("Referral saya (list)", () => {
     expect(csr.isProcessor).toBe(true);
     expect(csr.asProcessor.LEAD).toBe(1);
     expect(csr.asReferrer.LEAD).toBe(0);
+  });
+});
+
+describe("Referral saya: search and pages", () => {
+  beforeAll(async () => {
+    // Wildcard characters in a nickname, to prove search input is matched literally.
+    await t.owner.query(`update referrals set customer_nickname = 'Bu_Ani 100%' where id = $1`, [R.r1]);
+  });
+
+  it("finds by nickname, case-insensitive", async () => {
+    const res = await listMyReferralsPage(t.withUser, U.csr1, filter({ tab: "pemroses", q: "bu_ani" }));
+    expect(res.items.map((r) => r.id)).toEqual([R.r1]);
+  });
+
+  it("matches LIKE wildcards literally", async () => {
+    expect((await listMyReferralsPage(t.withUser, U.csr1, filter({ tab: "pemroses", q: "Bu%" }))).items).toEqual([]);
+    expect((await listMyReferralsPage(t.withUser, U.csr1, filter({ tab: "pemroses", q: "B_" }))).items).toEqual([]);
+    const pct = await listMyReferralsPage(t.withUser, U.csr1, filter({ tab: "pemroses", q: "100%" }));
+    expect(pct.items.map((r) => r.id)).toEqual([R.r1]);
+  });
+
+  it("finds by the trailing digits of the phone or account number", async () => {
+    const byPhone = await listMyReferralsPage(t.withUser, U.csr1, filter({ tab: "pemroses", q: "0003" }));
+    expect(byPhone.items.map((r) => r.id)).toEqual([R.r3]);
+    const byAccount = await listMyReferralsPage(t.withUser, U.teller1, filter({ tab: "perujuk", q: "0000002" }));
+    expect(byAccount.items.map((r) => r.id)).toEqual([R.r2]);
+    // Middle digits are not a match: the list only ever shows the last four.
+    const middle = await listMyReferralsPage(t.withUser, U.csr1, filter({ tab: "pemroses", q: "1111" }));
+    expect(middle.items).toEqual([]);
+  });
+
+  it("searches only the viewer's own rows", async () => {
+    // R3's phone ends in 0003, but Teller 1 is not a party to it.
+    const res = await listMyReferralsPage(t.withUser, U.teller1, filter({ tab: "perujuk", q: "0003" }));
+    expect(res.items).toEqual([]);
+  });
+
+  it("pages: page 1 has everything, page 2 is empty, no more pages", async () => {
+    const p1 = await listMyReferralsPage(t.withUser, U.csr1, filter({ tab: "pemroses" }));
+    expect(p1).toMatchObject({ page: 1, hasMore: false });
+    expect(p1.items).toHaveLength(2);
+    const p2 = await listMyReferralsPage(t.withUser, U.csr1, filter({ tab: "pemroses", page: "2" }));
+    expect(p2).toMatchObject({ page: 2, hasMore: false, items: [] });
+    expect(filter({ page: "-3" }).page).toBeUndefined();
+  });
+
+  it("verification queue search narrows the queue", async () => {
+    const all = await listVerificationQueue(t.withUser, U.bm);
+    const found = await listVerificationQueue(t.withUser, U.bm, undefined, "0004");
+    expect(all.items.map((i) => i.id).sort()).toEqual([R.r3, R.r4].sort());
+    expect(found.items.map((i) => i.id)).toEqual([R.r4]);
+  });
+});
+
+describe("Menu badges", () => {
+  it.each([
+    ["BOS: one referral waiting to verify", U.bos, { verifyQueue: 1, processorTodo: 0, openDisputes: 0 }],
+    ["BM: two to verify and one open dispute", U.bm, { verifyQueue: 2, processorTodo: 0, openDisputes: 1 }],
+    ["CSR 1: one lead to process", U.csr1, { verifyQueue: 0, processorTodo: 1, openDisputes: 0 }],
+    ["Security: nothing", U.security1, { verifyQueue: 0, processorTodo: 0, openDisputes: 0 }],
+  ])("%s", async (_label, userId, expected) => {
+    expect(await navCounts(t.withUser, userId)).toEqual(expected);
+  });
+
+  it("counts BOOKED in the queue only, not BOOKED as processor", async () => {
+    // Teller 1 processes R2 (BOOKED) but does not verify it.
+    expect(await navCounts(t.withUser, U.teller1)).toEqual({ verifyQueue: 0, processorTodo: 0, openDisputes: 0 });
   });
 });
 

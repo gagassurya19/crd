@@ -6,6 +6,9 @@ import { listDisputes, type DisputeItem } from "@/server/referrals/dashboard";
 import { StatusBadge } from "@/components/referral/status-badge";
 import { formatDate, formatDateTime } from "@/components/referral/format";
 import { DecideDispute } from "./decide-dispute";
+import { Scale } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
 
 const DECISION_LABEL = {
   TERBUKA: "Terbuka",
@@ -17,31 +20,34 @@ function DisputeSummary({ d }: { d: DisputeItem }) {
   return (
     <>
       <div className="flex items-start justify-between gap-2">
-        <Link href={`/referral/${d.referralId}`} className="min-w-0 font-medium underline">
+        <Link
+          href={`/referral/${d.referralId}`}
+          className="min-w-0 font-medium text-brand-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+        >
           {d.productName}
           {d.customerNickname ? ` · ${d.customerNickname}` : ""}
         </Link>
         <StatusBadge status={d.referralStatus} />
       </div>
-      <p className="mt-0.5 text-xs text-neutral-500">
+      <p className="mt-0.5 font-mono text-xs text-muted">
         {[d.phoneMasked && `HP ${d.phoneMasked}`, d.cifMasked && `CIF ${d.cifMasked}`].filter(Boolean).join(" · ")}
       </p>
-      <dl className="mt-2 grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
+      <dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-xs text-neutral-500">Perujuk pertama</dt>
+          <dt className="text-xs text-muted">Perujuk pertama</dt>
           <dd>
             {d.referrerName} · lead {formatDate(d.leadDate)}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-neutral-500">Pengaju</dt>
+          <dt className="text-xs text-muted">Pengaju</dt>
           <dd>
             {d.claimantName} · {formatDateTime(d.createdAt)}
           </dd>
         </div>
       </dl>
-      <p className="mt-2 text-sm">
-        <span className="text-xs text-neutral-500">Alasan pengaju: </span>
+      <p className="mt-3 rounded-md bg-canvas px-3 py-2 text-sm">
+        <span className="text-xs font-medium text-muted">Alasan pengaju: </span>
         {d.reason}
       </p>
     </>
@@ -55,15 +61,21 @@ export default async function DisputesPage() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <h1 className="text-xl font-semibold">Sengketa</h1>
-      <p className="mt-1 text-sm text-neutral-600">{data.open.length} sengketa terbuka</p>
+      <PageHeader
+        title="Sengketa"
+        description={`${data.open.length} sengketa terbuka · klaim perujuk atas lead yang tercatat duplikat.`}
+      />
 
       {data.open.length === 0 ? (
-        <p className="mt-6 text-sm text-neutral-500">Tidak ada sengketa terbuka.</p>
+        <EmptyState
+          icon={<Scale aria-hidden="true" className="size-5" />}
+          title="Tidak ada sengketa terbuka"
+          description="Sengketa baru muncul di sini saat staf mengajukan klaim atas lead duplikat."
+        />
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="space-y-4">
           {data.open.map((d) => (
-            <li key={d.id} className="rounded-md border border-neutral-200 p-3">
+            <li key={d.id} className="rounded-lg border border-line border-l-4 border-l-gold-500 bg-white p-4 shadow-card">
               <DisputeSummary d={d} />
               <DecideDispute
                 disputeId={d.id}
@@ -76,19 +88,19 @@ export default async function DisputesPage() {
         </ul>
       )}
 
-      <h2 className="mt-8 font-semibold">Keputusan terakhir</h2>
+      <h2 className="mt-10 mb-3 text-sm font-semibold text-ink">Keputusan terakhir</h2>
       {data.decided.length === 0 ? (
-        <p className="mt-2 text-sm text-neutral-500">Belum ada keputusan.</p>
+        <p className="text-sm text-muted">Belum ada keputusan.</p>
       ) : (
-        <ul className="mt-2 space-y-3">
+        <ul className="space-y-3">
           {data.decided.map((d) => (
-            <li key={d.id} className="rounded-md border border-neutral-200 p-3">
+            <li key={d.id} className="rounded-lg border border-line bg-white p-4 shadow-card">
               <DisputeSummary d={d} />
-              <p className="mt-2 rounded bg-neutral-50 p-2 text-sm">
-                <span className="font-medium">{DECISION_LABEL[d.status]}</span>
+              <p className="mt-3 rounded-md border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-brand-900">
+                <span className="font-semibold">{DECISION_LABEL[d.status]}</span>
                 {d.decidedByName && ` oleh ${d.decidedByName}`}
                 {d.decidedAt && ` · ${formatDateTime(d.decidedAt)}`}
-                {d.decisionNote && <span className="block text-neutral-700">Catatan: {d.decisionNote}</span>}
+                {d.decisionNote && <span className="block text-ink">Catatan: {d.decisionNote}</span>}
               </p>
             </li>
           ))}

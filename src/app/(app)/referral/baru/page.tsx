@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { withUser } from "@/db/client";
 import { requireUser } from "@/lib/auth/session";
 import { getLeadFormOptions } from "@/server/referrals/queries";
 import { LeadForm } from "./lead-form";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function NewReferralPage() {
   const user = await requireUser();
@@ -10,11 +10,12 @@ export default async function NewReferralPage() {
 
   return (
     <section className="mx-auto w-full max-w-md">
-      <Link href="/referral" className="text-sm text-neutral-600 underline">
-        ← Referral saya
-      </Link>
-      <h1 className="mt-2 text-xl font-semibold">Catat lead</h1>
-      <div className="mt-4">
+      <PageHeader
+        back={{ href: "/referral", label: "Referral saya" }}
+        title="Catat lead"
+        description="Cukup pilih produk dan isi no. HP atau CIF nasabah."
+      />
+      <div>
         <LeadForm options={options} currentUserId={user.id} />
       </div>
     </section>

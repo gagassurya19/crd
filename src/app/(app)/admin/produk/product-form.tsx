@@ -1,21 +1,40 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { createProductAction, updateProductAction } from "@/server/actions/admin";
-import { inputClass, labelClass, primaryButton, secondaryButton } from "@/components/referral/ui";
+import { inputClass, primaryButton, secondaryButton } from "@/components/referral/ui";
+import { Alert } from "@/components/ui/alert";
+import { Field } from "@/components/ui/form-field";
+import { focusField, isFieldError, toFormError, type FormError } from "@/components/ui/field-error";
+import { useToast } from "@/components/ui/toast";
 
-interface Props {
-  /** Absent: "add product" form. */
-  product?: { id: string; name: string; category: string; retentionMonths: number; active: boolean };
-  defaultRetentionMonths: number;
+export interface EditableProduct {
+  id: string;
+  name: string;
+  category: string;
+  retentionMonths: number;
+  active: boolean;
 }
 
-export function ProductForm({ product, defaultRetentionMonths }: Props) {
+const FIELDS = ["name", "category", "retentionMonths"] as const;
+
+/** Add (no `product`) or edit a product. */
+export function ProductForm({
+  product,
+  defaultRetentionMonths,
+  onDone,
+}: {
+  product?: EditableProduct;
+  defaultRetentionMonths: number;
+  onDone: () => void;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const toast = useToast();
+  const formRef = useRef<HTMLFormElement>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormError | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,37 +50,30 @@ export function ProductForm({ product, defaultRetentionMonths }: Props) {
       ? await updateProductAction({ productId: product.id, active: f.get("active") === "on", ...fields })
       : await createProductAction(fields);
     setPending(false);
-    if (!res.ok) return setError(res.message);
-    setOpen(false);
+    if (!res.ok) {
+      const err = toFormError(res);
+      setError(err);
+      return focusField(formRef.current, err);
+    }
+    toast.success(product ? `Produk ${fields.name.trim()} disimpan` : `Produk ${fields.name.trim()} ditambahkan`);
+    onDone();
     router.refresh();
   }
 
-  if (!open) {
-    return product ? (
-      <button type="button" className="mt-2 text-sm underline" onClick={() => setOpen(true)}>
-        Ubah
-      </button>
-    ) : (
-      <button type="button" className={`mt-4 ${primaryButton}`} onClick={() => setOpen(true)}>
-        Tambah produk
-      </button>
-    );
-  }
-
   return (
-    <form onSubmit={onSubmit} className={`${product ? "mt-2" : "mt-4"} space-y-3 rounded-md bg-neutral-50 p-3`} noValidate>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <label className="block">
-          <span className={labelClass}>Nama produk</span>
-          <input name="name" required maxLength={100} defaultValue={product?.name} className={inputClass} />
-        </label>
-        <label className="block">
-          <span className={labelClass}>Kategori</span>
-          <input name="category" required maxLength={100} defaultValue={product?.category} className={inputClass} />
-        </label>
-        <label className="block">
-          <span className={labelClass}>Masa retensi (bulan)</span>
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-4" noValidate>
+      <Field label="Nama produk" name="name" error={error}>
+        {(a) => <input {...a} name="name" required maxLength={100} defaultValue={product?.name} className={inputClass} />}
+      </Field>
+      <Field label="Kategori" name="category" error={error}>
+        {(a) => (
+          <input {...a} name="category" required maxLength={100} defaultValue={product?.category} className={inputClass} />
+        )}
+      </Field>
+      <Field label="Masa retensi (bulan)" name="retentionMonths" error={error} hint="0–120 bulan.">
+        {(a) => (
           <input
+            {...a}
             name="retentionMonths"
             type="number"
             inputMode="numeric"
@@ -69,26 +81,30 @@ export function ProductForm({ product, defaultRetentionMonths }: Props) {
             max={120}
             required
             defaultValue={product?.retentionMonths ?? defaultRetentionMonths}
-            className={inputClass}
+            className={`${inputClass} font-mono tabular-nums`}
           />
-        </label>
-      </div>
+        )}
+      </Field>
       {product && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="active" defaultChecked={product.active} />
-          Aktif
+        <label className="flex min-h-11 items-center gap-3 rounded-md border border-line px-3 text-sm">
+          <input type="checkbox" name="active" defaultChecked={product.active} className="size-4" />
+          <span>
+            Produk aktif
+            <span className="block text-xs text-muted">Produk nonaktif tidak bisa dipilih di lead baru.</span>
+          </span>
         </label>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
+      {error && !isFieldError(error, FIELDS) && (
+        <Alert tone="danger" role="alert">
+          {error.message}
+        </Alert>
       )}
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className={primaryButton}>
-          {pending ? "Menyimpan…" : "Simpan"}
+          {pending && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+          {pending ? "Menyimpan…" : product ? "Simpan" : "Tambah produk"}
         </button>
-        <button type="button" disabled={pending} className={secondaryButton} onClick={() => setOpen(false)}>
+        <button type="button" disabled={pending} className={secondaryButton} onClick={onDone}>
           Batal
         </button>
       </div>

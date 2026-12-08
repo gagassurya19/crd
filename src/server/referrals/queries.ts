@@ -9,7 +9,7 @@
  *
  * No Next.js imports, so tests can call these directly.
  */
-import { and, asc, desc, eq, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { Tx, WithUser } from "@/db/client";
@@ -53,8 +53,43 @@ export const listFilterSchema = z.object({
   tab: z.enum(LIST_TABS).catch("perujuk"),
   status: z.enum(REFERRAL_STATUSES).optional().catch(undefined),
   productId: z.uuid().optional().catch(undefined),
+  /** Free-text search: customer nickname, or the trailing digits of phone, CIF or account number. */
+  q: z
+    .string()
+    .trim()
+    .max(50)
+    .transform((v) => v || undefined)
+    .optional()
+    .catch(undefined),
+  /** 1-based page for listMyReferralsPage. */
+  page: z.coerce.number().int().min(1).max(1000).optional().catch(undefined),
 });
 export type ListFilter = z.infer<typeof listFilterSchema>;
+
+/** Escape LIKE wildcards so user input matches literally (Postgres default escape is backslash). */
+function likeLiteral(v: string): string {
+  return v.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/**
+ * Search condition for list screens. Matches the nickname anywhere, or, when the
+ * query holds at least 3 digits, the end of the phone/CIF/account number (what a
+ * user sees in the masked list). Searches only rows RLS already shows the viewer.
+ */
+export function referralSearchCondition(q: string | undefined): SQL | undefined {
+  if (!q) return undefined;
+  const conds: SQL[] = [ilike(referrals.customerNickname, `%${likeLiteral(q)}%`)];
+  const digits = q.replace(/\D/g, "");
+  if (digits.length >= 3) {
+    const tail = `%${digits}`;
+    conds.push(
+      sql`${referrals.customerPhoneNormalized} like ${tail}`,
+      sql`${referrals.cif} like ${tail}`,
+      sql`${referrals.accountNumber} like ${tail}`,
+    );
+  }
+  return or(...conds);
+}
 
 export interface ReferralListItem {
   id: string;
@@ -108,6 +143,88 @@ export async function listMyReferrals(
       cifMasked: maskTail(cif),
       accountMasked: maskTail(accountNumber),
     }));
+  });
+}
+
+export const PAGE_SIZE = 25;
+
+/** "Referral saya" with search and pages: same rows as listMyReferrals, PAGE_SIZE at a time. */
+export async function listMyReferralsPage(
+  withUser: WithUser,
+  userId: string,
+  filter: ListFilter,
+): Promise<{ items: ReferralListItem[]; page: number; hasMore: boolean }> {
+  const page = filter.page ?? 1;
+  return withUser(userId, async (tx) => {
+    const conds: (SQL | undefined)[] = [
+      filter.tab === "perujuk" ? eq(referrals.referrerId, userId) : eq(referrals.processorId, userId),
+    ];
+    if (filter.status) conds.push(eq(referrals.status, filter.status));
+    if (filter.productId) conds.push(eq(referrals.productId, filter.productId));
+    conds.push(referralSearchCondition(filter.q));
+
+    const rows = await tx
+      .select({
+        id: referrals.id,
+        status: referrals.status,
+        leadDate: referrals.leadDate,
+        productName: products.name,
+        customerNickname: referrals.customerNickname,
+        customerPhone: referrals.customerPhone,
+        cif: referrals.cif,
+        accountNumber: referrals.accountNumber,
+        referrerName: referrer.name,
+        processorName: processor.name,
+      })
+      .from(referrals)
+      .innerJoin(products, eq(products.id, referrals.productId))
+      .innerJoin(referrer, eq(referrer.id, referrals.referrerId))
+      .innerJoin(processor, eq(processor.id, referrals.processorId))
+      .where(and(...conds))
+      .orderBy(desc(referrals.createdAt), desc(referrals.id))
+      .limit(PAGE_SIZE + 1)
+      .offset((page - 1) * PAGE_SIZE);
+
+    const items = rows.slice(0, PAGE_SIZE).map(({ customerPhone, cif, accountNumber, ...r }) => ({
+      ...r,
+      phoneMasked: maskTail(customerPhone),
+      cifMasked: maskTail(cif),
+      accountMasked: maskTail(accountNumber),
+    }));
+    return { items, page, hasMore: rows.length > PAGE_SIZE };
+  });
+}
+
+export interface NavCounts {
+  /** BOOKED referrals waiting for the viewer as verifier. */
+  verifyQueue: number;
+  /** LEAD and REVISI referrals the viewer must act on as processor. */
+  processorTodo: number;
+  /** Open disputes the viewer can see (all of them for Branch Manager, via RLS). */
+  openDisputes: number;
+}
+
+/** Menu badges: one round trip, counts only. */
+export async function navCounts(withUser: WithUser, userId: string): Promise<NavCounts> {
+  return withUser(userId, async (tx) => {
+    const [row] = await tx
+      .select({
+        verifyQueue: sql<number>`count(*) filter (where ${referrals.verifierId} = ${userId} and ${referrals.status} = 'BOOKED')::int`,
+        processorTodo: sql<number>`count(*) filter (where ${referrals.processorId} = ${userId} and ${referrals.status} in ('LEAD', 'REVISI'))::int`,
+        openDisputes: sql<number>`(select count(*)::int from ${disputes} where ${disputes.status} = 'TERBUKA')`,
+      })
+      .from(referrals)
+      .where(
+        and(
+          or(eq(referrals.verifierId, userId), eq(referrals.processorId, userId)),
+          inArray(referrals.status, ["BOOKED", "LEAD", "REVISI"]),
+        ),
+      );
+    return {
+      verifyQueue: row?.verifyQueue ?? 0,
+      processorTodo: row?.processorTodo ?? 0,
+      openDisputes: row?.openDisputes ?? 0,
+    };
   });
 }
 
@@ -280,6 +397,8 @@ export async function listVerificationQueue(
   withUser: WithUser,
   userId: string,
   now: Date = new Date(),
+  /** Optional search, same rules as "Referral saya". */
+  q?: string,
 ): Promise<{ slaDays: number; items: QueueItem[] }> {
   return withUser(userId, async (tx) => {
     const [cfg] = await tx
@@ -307,7 +426,7 @@ export async function listVerificationQueue(
       .innerJoin(products, eq(products.id, referrals.productId))
       .innerJoin(referrer, eq(referrer.id, referrals.referrerId))
       .innerJoin(processor, eq(processor.id, referrals.processorId))
-      .where(and(eq(referrals.verifierId, userId), eq(referrals.status, "BOOKED")))
+      .where(and(eq(referrals.verifierId, userId), eq(referrals.status, "BOOKED"), referralSearchCondition(q)))
       .orderBy(asc(enteredQueueAt), asc(referrals.id))
       .limit(LIST_LIMIT);
 
