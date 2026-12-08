@@ -17,6 +17,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "referral.T9": "Batalkan referral terverifikasi",
   "referral.referrer_change": "Ganti perujuk (sengketa)",
   "referral.verifier_reassign": "Alihkan verifikator",
+  "referral.export": "Ekspor data referral",
   "dispute.create": "Ajukan sengketa",
   "dispute.decide": "Putuskan sengketa",
   "attachment.upload": "Unggah lampiran",
@@ -131,6 +132,24 @@ function record(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
+const EXPORT_PERIOD_LABEL: Record<string, string> = { mingguan: "Mingguan", bulanan: "Bulanan", tahunan: "Tahunan" };
+const EXPORT_BASIS_LABEL: Record<string, string> = { lead: "Tanggal lead", verifikasi: "Tanggal terverifikasi" };
+
+function describeExport(d: Record<string, unknown>): DetailLine[] {
+  const lines: DetailLine[] = [];
+  if (typeof d.period === "string") lines.push({ label: "Periode", value: EXPORT_PERIOD_LABEL[d.period] ?? d.period });
+  if (typeof d.from === "string" && typeof d.until === "string") {
+    lines.push({ label: "Rentang", value: `${d.from} s.d. ${d.until}` });
+  }
+  if (typeof d.basis === "string") lines.push({ label: "Dasar tanggal", value: EXPORT_BASIS_LABEL[d.basis] ?? d.basis });
+  lines.push({ label: "Status", value: isStatus(d.status) ? STATUS_LABEL[d.status] : "Semua" });
+  if (typeof d.rows === "number") lines.push({ label: "Jumlah baris", value: String(d.rows) });
+  if (typeof d.fullCustomerData === "boolean") {
+    lines.push({ label: "Data nasabah", value: d.fullCustomerData ? "Lengkap" : "Disamarkan" });
+  }
+  return lines;
+}
+
 /**
  * Readable summary of `details`. `names` maps user ids to names so ids in the
  * payload (processor, verifier, referrer) are shown as people.
@@ -178,6 +197,7 @@ export function describeDetails(
   }
   if (d.clawback === true) lines.push({ label: "Poin", value: "Ditarik kembali" });
   if (d.possibleDuplicate === true) lines.push({ label: "Catatan", value: "Kemungkinan duplikat" });
+  if (action === "referral.export") lines.push(...describeExport(d));
   if (typeof d.mimeType === "string") lines.push({ label: "Tipe file", value: d.mimeType });
   if (typeof d.sizeBytes === "number") lines.push({ label: "Ukuran", value: `${Math.max(1, Math.round(d.sizeBytes / 1024))} KB` });
   if (typeof d.reason === "string" && d.reason) lines.push({ label: "Alasan", value: d.reason });

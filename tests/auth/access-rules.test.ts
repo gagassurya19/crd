@@ -53,6 +53,14 @@ describe("route access", () => {
     expect(canAccess("/reward/rekap", TELLER)).toBe(false);
   });
 
+  it("/ekspor (referral export): branch_manager and bbc only", () => {
+    expect(canAccess("/ekspor", BM)).toBe(true);
+    expect(canAccess("/ekspor", BBC)).toBe(true);
+    expect(canAccess("/ekspor", BOS)).toBe(false);
+    expect(canAccess("/ekspor", TELLER)).toBe(false);
+    expect(canAccess("/ekspor", SECURITY)).toBe(false);
+  });
+
   it("prefix match does not leak to look-alike paths", () => {
     expect(canAccess("/administrasi", SECURITY)).toBe(true);
     expect(canAccess("/verifikasi-lain", SECURITY)).toBe(true);

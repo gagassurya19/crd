@@ -16,6 +16,7 @@ const ROUTE_RULES: ReadonlyArray<{ prefix: string; roles: readonly AppRole[] }> 
   { prefix: "/sengketa", roles: ["branch_manager"] },
   { prefix: "/reward/rekap", roles: ["branch_manager", "bbc"] },
   { prefix: "/klaim", roles: ["branch_manager"] },
+  { prefix: "/ekspor", roles: ["branch_manager", "bbc"] },
 ];
 
 function matches(pathname: string, prefix: string): boolean {
@@ -45,6 +46,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { href: "/verifikasi", label: "Antrean verifikasi" },
   { href: "/dashboard", label: "Dashboard cabang" },
   { href: "/reward/rekap", label: "Papan peringkat" },
+  { href: "/ekspor", label: "Ekspor referral" },
   { href: "/sengketa", label: "Sengketa" },
   { href: "/admin/user", label: "Personel" },
   { href: "/admin/produk", label: "Produk" },

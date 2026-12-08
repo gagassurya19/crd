@@ -57,4 +57,27 @@ describe("audit log wording", () => {
     expect(describeDetails("x", [1, 2])).toEqual([]);
     expect(describeDetails("x", { unknown: 1 })).toEqual([]);
   });
+
+  it("describes a referral export", () => {
+    expect(actionLabel("referral.export")).toBe("Ekspor data referral");
+    expect(actionCategory("referral.export")).toBe("Referral");
+    expect(
+      describeDetails("referral.export", {
+        period: "mingguan",
+        basis: "verifikasi",
+        from: "2026-12-07",
+        until: "2026-12-13",
+        status: "TERVERIFIKASI",
+        rows: 4,
+        fullCustomerData: true,
+      }),
+    ).toEqual([
+      { label: "Periode", value: "Mingguan" },
+      { label: "Rentang", value: "2026-12-07 s.d. 2026-12-13" },
+      { label: "Dasar tanggal", value: "Tanggal terverifikasi" },
+      { label: "Status", value: "Terverifikasi" },
+      { label: "Jumlah baris", value: "4" },
+      { label: "Data nasabah", value: "Lengkap" },
+    ]);
+  });
 });

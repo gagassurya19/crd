@@ -115,6 +115,7 @@ Aplikasi punya lima peran. Satu user bisa memegang beberapa peran sekaligus, dan
 | Ajukan sengketa | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Putus sengketa, alihkan verifikator | ✗ | ✗ | ✗ | ✓ | ✗ |
 | Ekspor paket klaim | ✗ | ✗ | ✗ | ✓ | ✗ |
+| Ekspor data referral (rekonsiliasi pusat) | ✗ | ✗ | ✗ | ✓ | ✓ |
 | Lihat reward | Miliknya | Miliknya | Miliknya | Semua | Semua |
 | Kelola user, produk, aturan reward, konfigurasi | ✗ | ✗ | ✗ | ✗ | ✓ |
 | Lihat audit log | ✗ | ✗ | ✗ | ✓ | ✓ |
@@ -143,6 +144,7 @@ Layar aplikasi dirancang mobile-first, dengan navigasi bawah di HP dan sidebar d
 | Reward saya | `/reward` | Semua | 2 | Hak reward per periode, rincian per referral, clawback |
 | Rekap reward | `/reward/rekap` | branch\_manager, bbc | 2 | Reward per personel per periode; ekspor Excel |
 | Paket klaim | `/klaim` | branch\_manager | 3 | Pilih referral terverifikasi, ekspor Excel/PDF, status klaim |
+| Ekspor referral | `/ekspor` | branch\_manager, bbc | 2 | Unduh CSV referral per minggu (Senin–Minggu), bulan, atau tahun berdasarkan tanggal lead atau tanggal terverifikasi; filter status; data nasabah disamarkan kecuali dicentang "lengkap"; setiap unduhan tercatat di audit log |
 | Admin | `/admin/user`, `/admin/produk`, `/admin/aturan-reward`, `/admin/konfigurasi` | bbc | 1 (aturan reward: 2) | Kelola personel dan peran, produk, aturan reward dengan simulasi, konfigurasi |
 | Audit log | `/admin/audit` | bbc, branch\_manager | 1 | Daftar aksi dengan filter user, aksi, dan tanggal |
 
@@ -226,9 +228,12 @@ Seed membuat data dummy yang meniru struktur KCP TIM tanpa satu pun nama atau da
 
 **Produk dan aturan:** 8 produk dari Keputusan default, masing-masing dengan aturan Poin 10, porsi 50:50, retensi 3 bulan.
 
-**Referral (60 baris, tersebar dalam 3 bulan terakhir)**
+**Referral (176 baris, tersebar dalam 3 bulan terakhir)**
 
-- Status: 15 LEAD, 10 DIPROSES, 10 BOOKED, 5 REVISI, 15 TERVERIFIKASI, 5 BATAL.
+- Status: 30 LEAD, 20 DIPROSES, 20 BOOKED, 10 REVISI, 81 TERVERIFIKASI, 15 BATAL.
+- 36 dari referral TERVERIFIKASI diverifikasi di bulan berjalan, supaya setiap liga (Perunggu, Perak, Emas, Berlian) punya anggota.
+- Perujuk, pemroses, produk, alasan revisi/batal, dan catatan dibuat beragam; setiap staf (kecuali BOS) punya minimal satu referral.
+- Daftar akun dan perannya: `docs/AKUN_SEED.md`.
 - No. HP memakai awalan `0800` dan no. rekening memakai awalan `999`, supaya jelas palsu.
 
 **Kasus tepi yang wajib ada**
@@ -239,6 +244,7 @@ Seed membuat data dummy yang meniru struktur KCP TIM tanpa satu pun nama atau da
 4. Satu referral dengan BOS sebagai perujuk dan CSR sebagai pemroses, sehingga verifikator dialihkan ke Branch Manager.
 5. Satu referral TERVERIFIKASI yang kemudian BATAL dalam masa retensi, lengkap dengan baris clawback.
 6. Tiga referral BOOKED yang sudah lewat SLA 3 hari kerja.
+7. Dua sengketa yang sudah diputus Branch Manager: satu tetap ke perujuk pertama, satu dipindah ke pengaju.
 
 ## Kriteria penerimaan Fase 1
 

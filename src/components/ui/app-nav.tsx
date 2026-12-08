@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   BarChart3,
   ClipboardCheck,
+  FileDown,
   FilePlus2,
   Gift,
   House,
@@ -30,6 +31,7 @@ const ICON: Record<string, LucideIcon> = {
   "/verifikasi": ClipboardCheck,
   "/dashboard": BarChart3,
   "/reward/rekap": Trophy,
+  "/ekspor": FileDown,
   "/sengketa": Scale,
   "/admin/user": Users,
   "/admin/produk": Package,

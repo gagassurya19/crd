@@ -54,10 +54,10 @@ describe("seed volume", () => {
     }
   });
 
-  it("creates 60 referrals with the spec's status counts, within the last 3 months", async () => {
+  it("creates 176 referrals with the spec's status counts, within the last 3 months", async () => {
     const rows = await q<{ status: string; n: number }>(`select status, count(*)::int n from referrals group by status`);
     expect(Object.fromEntries(rows.map((r) => [r.status, r.n]))).toEqual({
-      LEAD: 15, DIPROSES: 10, BOOKED: 10, REVISI: 5, TERVERIFIKASI: 15, BATAL: 5,
+      LEAD: 30, DIPROSES: 20, BOOKED: 20, REVISI: 10, TERVERIFIKASI: 81, BATAL: 15,
     });
     const old = await q(`select id from referrals where lead_date < ($1::date - interval '3 months')`, ["2026-12-07"]);
     expect(old).toEqual([]);
@@ -83,7 +83,7 @@ describe("seed volume", () => {
     expect(mismatch).toEqual([]);
     const counts = await q<{ logs: number; audits: number }>(
       `select (select count(*)::int from referral_status_logs) logs,
-              (select count(*)::int from audit_logs where entity = 'referral') audits`,
+              (select count(*)::int from audit_logs where action ~ '^referral\.T[1-9]$') audits`,
     );
     expect(counts[0]!.logs).toBe(counts[0]!.audits);
   });
@@ -165,5 +165,36 @@ describe("edge cases", () => {
     const rows = await q<{ booked_at: Date }>(`select booked_at from referrals where status = 'BOOKED'`);
     const overdue = rows.filter((r) => businessDaysBetween(r.booked_at, NOW) > 3);
     expect(overdue).toHaveLength(3);
+  });
+
+  it("7: decided disputes (kept and moved) with consistent referrer and audit", async () => {
+    const rows = await q<{ status: string; referrer: string; claimant: string }>(
+      `select d.status, r.referrer_id referrer, d.claimant_id claimant from disputes d
+       join referrals r on r.id = d.referral_id where d.status <> 'TERBUKA' order by d.status::text`,
+    );
+    expect(rows.map((r) => r.status)).toEqual(["DIPINDAH_KE_PENGAJU", "TETAP_PERUJUK_PERTAMA"]);
+    expect(rows[0]!.referrer).toBe(rows[0]!.claimant);
+    expect(rows[1]!.referrer).not.toBe(rows[1]!.claimant);
+    const moves = await q(`select id from audit_logs where action = 'referral.referrer_change'`);
+    expect(moves).toHaveLength(1);
+  });
+
+  it("gives every staff member at least one referral as referrer or processor", async () => {
+    const idle = await q<{ email: string }>(
+      `select u.email from users u where u.position_code not in ('BOS')
+       and not exists (select 1 from referrals r where u.id in (r.referrer_id, r.processor_id))`,
+    );
+    expect(idle).toEqual([]);
+  });
+
+  it("8: every league has members in the current month", async () => {
+    const rows = await q<{ pts: string }>(
+      `select sum(amount) pts from reward_ledger where period = '2026-12-01' group by user_id`,
+    );
+    const pts = rows.map((r) => Number(r.pts));
+    expect(pts.some((p) => p >= 100)).toBe(true);
+    expect(pts.some((p) => p >= 50 && p < 100)).toBe(true);
+    expect(pts.some((p) => p >= 20 && p < 50)).toBe(true);
+    expect(pts.some((p) => p > 0 && p < 20)).toBe(true);
   });
 });
