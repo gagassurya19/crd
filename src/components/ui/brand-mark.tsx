@@ -50,7 +50,7 @@ export function BrandMark({
       </div>
       {showBranch && (
         <p className={`mt-2 text-[11px] font-medium tracking-wider uppercase ${onDark ? "text-brand-100" : "text-muted"}`}>
-          Cikini Referral Dashboard
+          Cikini [TIM] Referral Dashboard
         </p>
       )}
     </div>

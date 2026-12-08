@@ -19,6 +19,64 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
   { email: "bbc@branchx.test", label: "BBC (Admin)", role: "bbc" },
 ];
 
+export interface SeedAccount {
+  staffCode: string;
+  name: string;
+  email: string;
+  position: string;
+  organik: boolean;
+  roles: readonly AppRole[];
+}
+
+/**
+ * Positions in the same order and counts as scripts/seed.ts, with the app roles
+ * each position gets (position_roles). Documented in docs/AKUN_SEED.md.
+ */
+const SEED_POSITIONS: ReadonlyArray<{
+  position: string;
+  slug: string;
+  label: string;
+  count: number;
+  organik: boolean;
+  roles: readonly AppRole[];
+}> = [
+  { position: "BM", slug: "bm", label: "Branch Manager", count: 1, organik: true, roles: ["perujuk", "branch_manager"] },
+  { position: "BOS", slug: "bos", label: "BOS", count: 1, organik: true, roles: ["perujuk", "verifikator"] },
+  { position: "BBC", slug: "bbc", label: "BBC", count: 1, organik: true, roles: ["perujuk", "bbc"] },
+  { position: "BFTM", slug: "bftm", label: "BFTM", count: 1, organik: true, roles: ["perujuk", "pemroses", "verifikator"] },
+  { position: "BFTS", slug: "bfts", label: "BFTS", count: 1, organik: true, roles: ["perujuk", "pemroses"] },
+  { position: "PLA1", slug: "pla1", label: "PLA 1", count: 1, organik: true, roles: ["perujuk", "pemroses"] },
+  { position: "CSR", slug: "csr", label: "CSR", count: 2, organik: true, roles: ["perujuk", "pemroses"] },
+  { position: "CSA", slug: "csa", label: "CSA", count: 1, organik: true, roles: ["perujuk", "pemroses"] },
+  { position: "TELLER", slug: "teller", label: "Teller", count: 3, organik: true, roles: ["perujuk", "pemroses"] },
+  { position: "SECURITY", slug: "security", label: "Security", count: 5, organik: false, roles: ["perujuk"] },
+  { position: "OB", slug: "ob", label: "OB", count: 4, organik: false, roles: ["perujuk"] },
+  { position: "DRIVER", slug: "driver", label: "Driver", count: 2, organik: false, roles: ["perujuk"] },
+];
+
+/** All 23 dummy seed accounts, shown on the login page only when DEMO_LOGIN=true. */
+export const SEED_ACCOUNTS: readonly SeedAccount[] = SEED_POSITIONS.flatMap((p) =>
+  Array.from({ length: p.count }, (_, i) => {
+    const key = p.count === 1 ? p.slug : `${p.slug}${i + 1}`;
+    return { key, p };
+  }),
+).map(({ key, p }, n) => ({
+  staffCode: `KCP-${String(n + 1).padStart(3, "0")}`,
+  name: p.count === 1 ? p.label : `${p.label} ${key.slice(p.slug.length)}`,
+  email: `${key}@branchx.test`,
+  position: p.position,
+  organik: p.organik,
+  roles: p.roles,
+}));
+
+export const ROLE_LABELS: Record<AppRole, string> = {
+  perujuk: "Perujuk",
+  pemroses: "Pemroses",
+  verifikator: "Verifikator",
+  branch_manager: "Branch Manager",
+  bbc: "BBC",
+};
+
 export interface TutorialStep {
   /** Short action, written as an instruction. */
   title: string;

@@ -6,6 +6,7 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { inputClass, labelClass, primaryButton } from "@/components/referral/ui";
 import { authClient } from "@/lib/auth/client";
 import { DEMO_ACCOUNTS } from "./demo-accounts";
+import { DemoAccountsDialog } from "./demo-accounts-dialog";
 
 export function LoginForm({ demoPassword }: { demoPassword: string | null }) {
   const router = useRouter();
@@ -15,12 +16,12 @@ export function LoginForm({ demoPassword }: { demoPassword: string | null }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const [demoPending, setDemoPending] = useState<string | null>(null);
+
+  /** Signs in and navigates home; returns false (with the error set) on failure. */
+  async function signIn(signInEmail: string, signInPassword: string): Promise<boolean> {
     setError(null);
-    setPending(true);
-    const { error: signInError } = await authClient.signIn.email({ email, password });
-    setPending(false);
+    const { error: signInError } = await authClient.signIn.email({ email: signInEmail, password: signInPassword });
     if (signInError) {
       // Generic message: never reveal whether the email exists.
       setError(
@@ -28,10 +29,28 @@ export function LoginForm({ demoPassword }: { demoPassword: string | null }) {
           ? "Terlalu banyak percobaan. Coba lagi sebentar lagi."
           : "Email atau password salah.",
       );
-      return;
+      return false;
     }
     router.replace("/");
     router.refresh();
+    return true;
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    await signIn(email, password);
+    setPending(false);
+  }
+
+  async function demoLogin(demoEmail: string): Promise<boolean> {
+    if (!demoPassword) return false;
+    setEmail(demoEmail);
+    setPassword(demoPassword);
+    setDemoPending(demoEmail);
+    const ok = await signIn(demoEmail, demoPassword);
+    setDemoPending(null);
+    return ok;
   }
 
   return (
@@ -61,6 +80,7 @@ export function LoginForm({ demoPassword }: { demoPassword: string | null }) {
               </button>
             ))}
           </div>
+          <DemoAccountsDialog password={demoPassword} pendingEmail={demoPending} onLogin={demoLogin} />
         </div>
       )}
       <div>
@@ -111,7 +131,7 @@ export function LoginForm({ demoPassword }: { demoPassword: string | null }) {
       )}
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || demoPending !== null}
         className={`${primaryButton} w-full`}
       >
         {pending && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
