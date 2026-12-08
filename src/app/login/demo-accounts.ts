@@ -19,10 +19,19 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
   { email: "bbc@branchx.test", label: "BBC (Admin)", role: "bbc" },
 ];
 
+export interface TutorialStep {
+  /** Short action, written as an instruction. */
+  title: string;
+  /** Where to click and what happens next. */
+  detail: string;
+  /** Screenshot under public/, made by `npm run guide:capture`. */
+  image?: string;
+}
+
 export interface RoleTutorial {
   role: AppRole;
   title: string;
-  steps: readonly string[];
+  steps: readonly TutorialStep[];
 }
 
 export const ROLE_TUTORIALS: readonly RoleTutorial[] = [
@@ -30,46 +39,162 @@ export const ROLE_TUTORIALS: readonly RoleTutorial[] = [
     role: "perujuk",
     title: "Perujuk (semua staf)",
     steps: [
-      "Buka menu Catat lead, pilih produk, isi CIF atau no. HP nasabah, lalu pilih pemroses.",
-      "Pantau status referral Anda di menu Referral saya (LEAD → DIPROSES → BOOKED → TERVERIFIKASI).",
-      "Jika lead ditolak karena duplikat, ajukan sengketa dari pesan penolakan.",
-      "Poin reward masuk setelah referral TERVERIFIKASI.",
+      {
+        title: "Catat lead",
+        detail:
+          "Menu Catat lead: pilih produk, isi nama panggilan, no. HP atau CIF nasabah, pilih pemroses tujuan, lalu Simpan lead. Status menjadi Lead.",
+        image: "/guide/perujuk-1.png",
+      },
+      {
+        title: "Jika ditolak karena duplikat",
+        detail:
+          "Form menampilkan perujuk pertama. Klik Ajukan sengketa, isi alasan, lalu Kirim sengketa. Branch Manager yang memutuskan.",
+      },
+      {
+        title: "Pantau status",
+        detail:
+          "Menu Referral saya, tab Sebagai perujuk. Alurnya: Lead → Diproses → Booked → Terverifikasi.",
+        image: "/guide/perujuk-3.png",
+      },
+      {
+        title: "Ubah selama masih Lead",
+        detail:
+          "Buka detail referral untuk Ganti pemroses, atau Batalkan (alasan wajib) bila nasabah tidak jadi.",
+        image: "/guide/perujuk-4.png",
+      },
+      {
+        title: "Cek poin",
+        detail: "Menu Reward saya. Poin masuk setelah referral Terverifikasi, pada periode bulan verifikasi.",
+        image: "/guide/perujuk-5.png",
+      },
     ],
   },
   {
     role: "pemroses",
     title: "Pemroses (CSR / Teller)",
     steps: [
-      "Buka referral yang ditujukan ke Anda, klik Proses.",
-      "Setelah produk dibuka, tandai BOOKED dengan no. rekening dan unggah bukti (maks. 3 file, 5 MB).",
-      "Jika diminta REVISI, perbaiki data lalu kirim ulang.",
+      {
+        title: "Lihat lead masuk",
+        detail: "Menu Referral saya, tab Sebagai pemroses. Angka di menu menunjukkan lead yang menunggu Anda.",
+        image: "/guide/pemroses-1.png",
+      },
+      {
+        title: "Ambil lead",
+        detail:
+          "Buka detail, klik Ambil lead. Status menjadi Diproses. Bila produk sudah dibuka, pakai Ambil & Tandai Booked.",
+        image: "/guide/pemroses-2.png",
+      },
+      {
+        title: "Tandai Booked",
+        detail:
+          "Setelah produk dibuka, klik Tandai Booked dan isi minimal satu: no. rekening, CIF, atau no. aplikasi.",
+        image: "/guide/pemroses-3.png",
+      },
+      {
+        title: "Unggah bukti",
+        detail:
+          "Di bagian Bukti pada detail referral, unggah maks. 3 file (5 MB per file). Referral masuk antrean verifikator.",
+        image: "/guide/pemroses-4.png",
+      },
+      {
+        title: "Tangani revisi",
+        detail:
+          "Bila status Revisi, baca alasan di Riwayat status, perbaiki data atau bukti, lalu Kirim ulang ke verifikator.",
+      },
     ],
   },
   {
     role: "verifikator",
     title: "Verifikator (BOS)",
     steps: [
-      "Buka Antrean verifikasi; perhatikan tanda SLA dan kemungkinan duplikat.",
-      "Periksa data dan bukti, lalu Setujui atau Minta revisi (wajib isi alasan).",
-      "Anda tidak bisa memverifikasi referral di mana Anda perujuk atau pemroses.",
+      {
+        title: "Buka antrean",
+        detail:
+          "Menu Antrean verifikasi berisi referral Booked yang ditugaskan ke Anda. Dahulukan yang bertanda Lewat SLA.",
+        image: "/guide/verifikator-1.png",
+      },
+      {
+        title: "Periksa data dan bukti",
+        detail:
+          "Buka detail, cocokkan produk dan no. rekening/CIF/no. aplikasi dengan bukti. Cek tanda Kemungkinan duplikat.",
+        image: "/guide/verifikator-2.png",
+      },
+      {
+        title: "Setujui",
+        detail: "Bila sesuai, klik Setujui. Status menjadi Terverifikasi dan poin masuk ke perujuk dan pemroses.",
+        image: "/guide/verifikator-3.png",
+      },
+      {
+        title: "Atau minta revisi",
+        detail:
+          "Bila belum sesuai, klik Minta revisi dan tulis alasannya. Setelah diperbaiki, referral kembali ke antrean Anda.",
+        image: "/guide/verifikator-4.png",
+      },
+      {
+        title: "Batas kewenangan",
+        detail:
+          "Referral di mana Anda perujuk atau pemroses tidak bisa Anda verifikasi; sistem mengalihkannya ke Branch Manager.",
+      },
     ],
   },
   {
     role: "branch_manager",
     title: "Branch Manager",
     steps: [
-      "Dashboard cabang: rekap per personel, jabatan, produk, status, dan antrean lewat SLA.",
-      "Sengketa: putuskan sengketa referral duplikat.",
-      "Alihkan verifikator bila diperlukan; lihat Papan peringkat dan Audit log.",
+      {
+        title: "Pantau cabang",
+        detail: "Menu Dashboard cabang: rekap per personel, jabatan, produk, dan status, serta antrean lewat SLA.",
+        image: "/guide/branch_manager-1.png",
+      },
+      {
+        title: "Putuskan sengketa",
+        detail:
+          "Menu Sengketa: baca alasan pengaju, klik Putuskan, lalu pilih tetap ke perujuk pertama atau pindahkan ke pengaju.",
+        image: "/guide/branch_manager-2.png",
+      },
+      {
+        title: "Alihkan verifikator",
+        detail:
+          "Bila antrean macet, buka detail referral Booked dan klik Alihkan verifikator ke verifikator lain yang memenuhi syarat.",
+        image: "/guide/branch_manager-3.png",
+      },
+      {
+        title: "Verifikasi pengganti",
+        detail:
+          "Di Antrean verifikasi, verifikasi referral yang BOS ikut menjadi perujuk atau pemroses.",
+        image: "/guide/branch_manager-4.png",
+      },
+      {
+        title: "Batalkan bila perlu",
+        detail:
+          "Referral Terverifikasi yang produknya ditutup bisa Dibatalkan (alasan wajib); dalam masa retensi, poin ditarik otomatis.",
+      },
     ],
   },
   {
     role: "bbc",
     title: "BBC (Admin)",
     steps: [
-      "Kelola Personel, Produk, dan Konfigurasi poin reward di menu Admin.",
-      "Lihat Papan peringkat dan Audit log.",
-      "BBC tidak bisa mengubah status referral.",
+      {
+        title: "Tambah personel",
+        detail: "Menu Personel, klik Tambah personel, isi data dan peran. Akun langsung bisa login dengan password awal.",
+        image: "/guide/bbc-1.png",
+      },
+      {
+        title: "Kelola produk",
+        detail: "Menu Produk: atur daftar produk yang bisa direferralkan.",
+        image: "/guide/bbc-2.png",
+      },
+      {
+        title: "Atur konfigurasi",
+        detail: "Menu Konfigurasi: poin reward, batas lampiran, dan pengaturan verifikasi.",
+        image: "/guide/bbc-3.png",
+      },
+      {
+        title: "Pantau",
+        detail: "Lihat Papan peringkat dan Audit log. BBC tidak bisa mengubah status referral.",
+        image: "/guide/bbc-4.png",
+      },
     ],
   },
 ];

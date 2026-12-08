@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import Image from "next/image";
 import { CircleHelp } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { ROLE_TUTORIALS } from "./demo-accounts";
@@ -26,7 +27,8 @@ export function HelpButton() {
         open={open}
         onClose={() => setOpen(false)}
         title="Panduan per peran"
-        description="Menu yang tampil setelah masuk mengikuti peran akun Anda."
+        description="Alur kerja langkah demi langkah. Menu yang tampil setelah masuk mengikuti peran akun Anda."
+        size="lg"
       >
         <div
           role="tablist"
@@ -69,10 +71,31 @@ export function HelpButton() {
           role="tabpanel"
           aria-labelledby={`${baseId}-tab-${ROLE_TUTORIALS.findIndex((t) => t.role === active)}`}
         >
-          <h3 className="mt-4 font-medium">{tutorial.title}</h3>
-          <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm marker:font-mono marker:text-muted">
-            {tutorial.steps.map((s) => (
-              <li key={s}>{s}</li>
+          <h3 className="mt-5 text-sm font-semibold text-ink">{tutorial.title}</h3>
+          <ol className="mt-3 space-y-3 pb-1">
+            {tutorial.steps.map((s, i) => (
+              <li key={s.title} className="flex gap-3">
+                <span
+                  aria-hidden="true"
+                  className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50 font-mono text-xs font-semibold text-brand-800"
+                >
+                  {i + 1}
+                </span>
+                <div className="min-w-0 text-sm">
+                  <p className="font-medium text-ink">{s.title}</p>
+                  <p className="mt-0.5 text-muted">{s.detail}</p>
+                  {s.image && (
+                    <Image
+                      src={s.image}
+                      alt={`Tampilan layar: ${s.title}`}
+                      width={720}
+                      height={480}
+                      sizes="(min-width: 672px) 560px, 100vw"
+                      className="mt-2 h-auto max-h-72 w-auto max-w-full rounded-md border border-line bg-canvas object-contain object-left-top"
+                    />
+                  )}
+                </div>
+              </li>
             ))}
           </ol>
         </div>
